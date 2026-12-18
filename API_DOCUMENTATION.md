@@ -36,8 +36,8 @@ Shree Enterprises operates as a 100% static website without custom REST/GraphQL 
 - **Payload Structure:** Standard vCard 3.0 containing `FN:Amit Gadgil`, `ORG:Shree Enterprises`, `TITLE:Business Head`, `TEL;TYPE=WORK,VOICE:+918446081010`, `TEL;TYPE=CELL,WHATSAPP:+917875359705`, `EMAIL:shreeenterprise1010@gmail.com`, `ADR` (Rajarampuri, Kolhapur), and `URL:https://www.shreeenterpriseskop.com`.
 
 ### 2.5 Embedded Location Map & Directions
-- **Embed URL:** `https://maps.google.com/maps?q=3rd+Lane,+Near+VIP+Bag+Showroom,+Rajarampuri,+Kolhapur,+Maharashtra+416008&t=&z=16&ie=UTF8&iwloc=&output=embed`
-- **Attributes:** `loading="lazy"`, `referrerpolicy="no-referrer-when-downgrade"`, descriptive `title`
+- **Embed URL:** `https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d27665.804801474093!2d74.2247712!3d16.7037003!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc1003e49a97a2b%3A0x58c9a3294bd5fd66!2sShree%20Enterprises!5e1!3m2!1sen!2sin!4v1797595013662!5m2!1sen!2sin`
+- **Attributes:** `allowfullscreen=""`, `loading="lazy"`, `referrerpolicy="strict-origin-when-cross-origin"`, descriptive `title`
 - **Directions Link:** `https://www.google.com/maps/search/?api=1&query=3rd+Lane+Near+VIP+Bag+Showroom+Rajarampuri+Kolhapur+416008`
 - **Fallback Behavior:** If offline or blocked by strict browser privacy extensions, the map container preserves an accessible address card with direct Google Maps launch link.
 

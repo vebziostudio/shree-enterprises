@@ -27,7 +27,7 @@ export const BUSINESS_PROFILE = Object.freeze({
   mapsQueryUrl:
     "https://www.google.com/maps/search/?api=1&query=3rd+Lane+Near+VIP+Bag+Showroom+Rajarampuri+Kolhapur+416008",
   mapsEmbedUrl:
-    "https://maps.google.com/maps?q=3rd+Lane,+Near+VIP+Bag+Showroom,+Rajarampuri,+Kolhapur,+Maharashtra+416008&t=&z=16&ie=UTF8&iwloc=&output=embed",
+    "https://www.google.com/maps/embed?pb=!1m14!1m8!1m3!1d27665.804801474093!2d74.2247712!3d16.7037003!3m2!1i1024!2i768!4f13.1!3m3!1m2!1s0x3bc1003e49a97a2b%3A0x58c9a3294bd5fd66!2sShree%20Enterprises!5e1!3m2!1sen!2sin!4v1797595013662!5m2!1sen!2sin",
 });
 
 export const OFFERINGS = Object.freeze([
