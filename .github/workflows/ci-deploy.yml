@@ -1,0 +1,85 @@
+name: Build, Verify & Deploy to GitHub Pages
+
+on:
+  push:
+    branches: ["main"]
+  pull_request:
+    branches: ["main"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: "pages-${{ github.ref }}"
+  cancel-in-progress: true
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    env:
+      SITE_URL: https://www.shreeenterpriseskop.com
+      ENABLE_CNAME: "true"
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install dependencies cleanly
+        run: npm ci
+
+      - name: Build production dist bundle
+        run: npm run build
+
+      - name: Verify links and static assets
+        run: npm run test:links
+
+      - name: Run unit and integration tests (including QR decode)
+        run: npm test
+
+      - name: Run static security and npm audit checks
+        run: npm run test:security
+
+      - name: Run Playwright E2E and axe-core WCAG 2.2 AA audit
+        run: npm run test:e2e
+
+      - name: Run static concurrency load benchmark
+        run: npm run test:load
+
+      - name: Upload build artifact (staging preview for PRs)
+        if: github.event_name == 'pull_request'
+        uses: actions/upload-artifact@v4
+        with:
+          name: shree-enterprises-staging-dist
+          path: dist
+          retention-days: 7
+
+      - name: Configure GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
+
+      - name: Upload GitHub Pages artifact
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: verify-and-build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
+

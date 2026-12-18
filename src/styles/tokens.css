@@ -1,0 +1,67 @@
+/* Design tokens derived directly from Shree Enterprises physical business card (1.jpeg, 2.jpeg) */
+
+:root {
+  /* Surface Palette */
+  --bg-ivory: #faf8f5;
+  --bg-paper: #ffffff;
+  --bg-surface-muted: #f2eee8;
+  --bg-charcoal: #141414;
+  --bg-charcoal-elevated: #1f1f1f;
+  --bg-charcoal-border: #2e2e2e;
+
+  /* Ink & Contrast Tokens (WCAG 2.2 AA+ compliant) */
+  --ink-primary: #161616;
+  --ink-secondary: #424242;
+  --ink-muted: #595959;
+  --ink-on-dark: #f7f5f2;
+  --ink-on-dark-muted: #d1cbc1;
+
+  /* Signature Card Tricolor Accent System */
+  --brand-red: #d92b2b;
+  --brand-red-accessible: #b71c1c;
+  --brand-red-tint: #fdf1f1;
+  --brand-orange: #f26522;
+  --brand-yellow: #f7b519;
+  --brand-whatsapp: #128043;
+  --brand-whatsapp-hover: #0e6936;
+
+  /* Borders & Dividers */
+  --border-subtle: #e5dfd6;
+  --border-strong: #c9c1b6;
+  --border-focus: #b71c1c;
+
+  /* Semantic Status Colors */
+  --status-success-bg: #edf7f0;
+  --status-success-ink: #0f5c30;
+  --status-error-bg: #fdf0f0;
+  --status-error-ink: #a61b1b;
+
+  /* Typography */
+  --font-sans: "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+
+  /* Scale */
+  --text-xs: 0.75rem;
+  --text-sm: 0.875rem;
+  --text-base: 1rem;
+  --text-lg: 1.125rem;
+  --text-xl: 1.35rem;
+  --text-2xl: clamp(1.5rem, 2.5vw, 2rem);
+  --text-3xl: clamp(1.9rem, 3.6vw, 2.85rem);
+
+  /* Radii & Shadows */
+  --radius-sm: 0.375rem;
+  --radius-md: 0.75rem;
+  --radius-lg: 1rem;
+  --radius-xl: 1.25rem;
+  --radius-pill: 9999px;
+
+  --shadow-card: 0 1px 3px rgba(20, 20, 20, 0.06), 0 8px 24px rgba(20, 20, 20, 0.05);
+  --shadow-elevated: 0 14px 38px rgba(20, 20, 20, 0.12);
+
+  /* Spacing & Layout */
+  --container-max: 1180px;
+  --header-height: 74px;
+  --transition-fast: 160ms cubic-bezier(0.2, 0.6, 0.3, 1);
+}
+

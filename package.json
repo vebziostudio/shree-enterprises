@@ -1,0 +1,31 @@
+{
+  "name": "shree-enterprises-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Official static business website and digital storefront for Shree Enterprises, Rajarampuri, Kolhapur.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node scripts/build.mjs && node scripts/dev-server.mjs",
+    "serve": "node scripts/dev-server.mjs",
+    "test:unit": "node --test tests/unit/*.test.mjs",
+    "test:integration": "node --test tests/integration/*.test.mjs",
+    "test": "node --test tests/unit/*.test.mjs tests/integration/*.test.mjs",
+    "test:links": "node scripts/check-links.mjs",
+    "test:security": "node scripts/security-check.mjs",
+    "test:e2e": "node tests/e2e/storefront.e2e.mjs",
+    "test:load": "node scripts/load-test.mjs",
+    "verify": "npm run build && npm run test:links && npm test && npm run test:security && npm run test:e2e && npm run test:load"
+  },
+  "devDependencies": {
+    "axe-core": "^4.10.2",
+    "jsqr": "^1.4.0",
+    "playwright-core": "^1.51.1",
+    "pngjs": "^7.0.0",
+    "qrcode": "^1.5.4"
+  }
+}
+

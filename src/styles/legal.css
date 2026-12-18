@@ -1,0 +1,89 @@
+/* Shared layout for legal compliance pages (Privacy Policy, Terms, 404) */
+
+.legal-hero {
+  background-color: var(--bg-charcoal);
+  color: var(--ink-on-dark);
+  padding-block: clamp(2.25rem, 5vw, 3.5rem);
+}
+
+.legal-hero__title {
+  margin: 0.5rem 0 0.5rem;
+  font-size: var(--text-2xl);
+  font-weight: 800;
+}
+
+.legal-hero__meta {
+  margin: 0;
+  color: var(--ink-on-dark-muted);
+  font-size: var(--text-sm);
+}
+
+.legal-article {
+  max-width: 820px;
+  background-color: var(--bg-paper);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: clamp(1.5rem, 4vw, 2.5rem);
+  box-shadow: var(--shadow-card);
+}
+
+.legal-article h2 {
+  margin: 1.75rem 0 0.65rem;
+  font-size: var(--text-xl);
+  color: var(--ink-primary);
+}
+
+.legal-article h2:first-child {
+  margin-top: 0;
+}
+
+.legal-article p,
+.legal-article li {
+  color: var(--ink-secondary);
+  font-size: var(--text-base);
+}
+
+.legal-article ul {
+  padding-left: 1.25rem;
+}
+
+.not-found-box {
+  max-width: 600px;
+  margin-inline: auto;
+  text-align: center;
+  background-color: var(--bg-paper);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-xl);
+  padding: clamp(2rem, 5vw, 3.25rem);
+  box-shadow: var(--shadow-elevated);
+}
+
+.legal-hero__eyebrow {
+  color: var(--brand-yellow);
+}
+
+.footer-bottom--compact {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: 0;
+}
+
+.footer-link--light {
+  color: #ffffff;
+}
+
+.not-found-box__code {
+  margin: 0;
+  font-size: clamp(3.5rem, 10vw, 5.5rem);
+  font-weight: 900;
+  line-height: 1;
+  color: var(--brand-red-accessible);
+}
+
+.not-found-box__title {
+  margin-top: 0.5rem;
+}
+
+.not-found-box__desc {
+  margin-bottom: 1.5rem;
+}

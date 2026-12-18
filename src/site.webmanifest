@@ -1,0 +1,27 @@
+{
+  "name": "Shree Enterprises — Kolhapur",
+  "short_name": "Shree Enterprises",
+  "description": "Deals with all type of computers, hardwares & softwares in Rajarampuri, Kolhapur.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#faf8f5",
+  "theme_color": "#141414",
+  "icons": [
+    {
+      "src": "./assets/icons/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    },
+    {
+      "src": "./assets/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./assets/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}
+
