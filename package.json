@@ -16,7 +16,7 @@
     "test:e2e": "node tests/e2e/verify-site.mjs"
   },
   "dependencies": {
-    "@node-rs/argon2": "2.0.2",
+    "@node-rs/argon2": "2.2.2",
     "@types/sanitize-html": "2.16.2",
     "drizzle-orm": "0.45.4",
     "ffmpeg-static": "5.2.0",
