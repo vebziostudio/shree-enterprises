@@ -2,7 +2,7 @@ node_modules/
 .next/
 out/
 dist/
-data/
+/data/
 private_uploads/
 public/uploads/
 tsconfig.tsbuildinfo

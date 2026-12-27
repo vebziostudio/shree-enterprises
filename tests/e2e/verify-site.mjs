@@ -398,7 +398,7 @@ async function main() {
 
     await page.goto(`${BASE}/`, { waitUntil: "networkidle" });
     try {
-      await page.waitForSelector('head link[rel="alternate"][hreflang="en-IN"]', {
+      await page.waitForSelector('link[rel="alternate"][hreflang="en-IN"]', {
         state: "attached",
         timeout: 12000,
       });

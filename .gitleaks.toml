@@ -1,0 +1,14 @@
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow deterministic dummy test/CI hex keys in workflow and test fixtures"
+regexTarget = "match"
+regexes = [
+  '''0123456789abcdef0123456789abcdef''',
+]
+paths = [
+  '''^\.github/workflows/ci-security\.yml$''',
+  '''^tests/security/security-layer\.test\.mjs$''',
+]
+

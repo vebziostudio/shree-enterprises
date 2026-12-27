@@ -467,7 +467,7 @@ export function LeadsManager({
                       <button
                         type="button"
                         onClick={() => handleOneClickWhatsappReply(lead)}
-                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#16a34a] px-3 font-bold text-white hover:bg-[#15803d]"
+                        className="inline-flex min-h-[38px] items-center gap-1.5 rounded-xl bg-[#15803d] px-3 font-bold text-white hover:bg-[#166534]"
                       >
                         <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
                         <span>Reply on WhatsApp</span>
