@@ -1,62 +1,58 @@
-# Shree Enterprises — Official Business Website
+# Shree Enterprises — Official Website, Security-Hardened CMS & SEO/AEO/GEO Platform
 
-Clean, mobile-first, accessible, and production-hardened static website for **Shree Enterprises** (Rajarampuri, Kolhapur), led by **Amit Gadgil (Business Head)**.
+Official multi-page web platform for **Shree Enterprises** (3rd Lane, Near VIP Bag Showroom, Rajarampuri, Kolhapur, Maharashtra), led by Business Head **Amit Gadgil**.
 
 > *"Deals with all type of computers, hardwares & softwares."*
 
 ---
 
-## Features
-
-- **Card-Authentic Visual Identity:** Crafted from the physical business card (`1.jpeg`, `2.jpeg`) with the custom SVG red mouse-and-cord logo, warm ivory & charcoal-black palette, and signature red-orange-yellow tricolor stripe motifs.
-- **Interactive Offerings & 12-Brand Showcase:** Search and filter across **Dell, HP, Logitech, Lenovo, Microsoft, Compaq, D-Link, BenQ, Creative, Intel, AVG (Authorized Reseller), and Cisco Systems**, complete with empty-state UX.
-- **One-Tap Quick Actions:** Click-to-Call (`+91 8446081010`), Direct WhatsApp Chat (`+91 7875359705`), Email (`shreeenterprise1010@gmail.com`), one-tap clipboard copy, and downloadable `.vcf` vCard contact.
-- **Interactive QR Code Card:** Build-generated, decoder-verified SVG QR codes styled in the card's tricolor frame (`Save vCard`, `WhatsApp Chat`, `Website URL`, `Physical Card QR`).
-- **Quick Inquiry Builder:** Client-validated form supporting native WhatsApp/Email dispatch out-of-the-box plus optional Web3Forms serverless relay.
-- **Local SEO & Directions:** Embedded lazy-loaded Google Map + fallback card for *3rd Lane, Near VIP Bag Showroom, Rajarampuri, Kolhapur*, Schema.org `ComputerStore` JSON-LD, `sitemap.xml`, and `robots.txt`.
-- **Hardened & Accessible:** Strict CSP headers, zero third-party runtime dependencies, WCAG 2.2 AA tested via `axe-core`, and dedicated Privacy, Terms, and 404 pages.
-
----
-
-## Quick Start
-
-### Prerequisites
-- Node.js `>= 20` (tested on `v26.13.0`)
-- npm `>= 10`
-- Google Chrome or Microsoft Edge (for running local Playwright E2E & accessibility verification)
-
-### Installation & Build
-
-```bash
-npm install
-cp .env.example .env    # Optional: customize SITE_URL or PUBLIC_WEB3FORMS_KEY
-npm run build           # Generates production bundle in dist/
-npm run dev             # Serves dist/ locally at http://127.0.0.1:4173
-```
-
-### Verification & Testing
-
-```bash
-npm run verify          # Runs build, link check, unit, integration, security, E2E + axe-core, and load test
-```
-
-Individual commands:
-- `npm test` — Unit & integration tests (`node:test`)
-- `npm run test:e2e` — Playwright Chromium E2E + WCAG 2.2 AA `axe-core` audit
-- `npm run test:security` — Static security checks + `npm audit`
-- `npm run test:load` — Concurrent HTTP static delivery benchmark
+## Key Capabilities
+- **Next.js App Router + TypeScript + Tailwind CSS v4** with SSG/ISR, CSS design tokens, GSAP ScrollTrigger, Lenis smooth scroll, and strict `prefers-reduced-motion` compliance.
+- **Enterprise Security Hardening:**
+  - Strict Nonce-based CSP (`script-src 'nonce-...' 'strict-dynamic'`), HSTS preload headers, `X-Frame-Options: DENY`, `nosniff`.
+  - Hidden non-public Admin CMS URL (`ADMIN_ROUTE_PATH`, `/admin*` returns HTTP `404`), **Argon2id** hashing, breach-list rejection, **mandatory TOTP MFA**, HttpOnly `SameSite=Strict` DB-backed rotating sessions, CSRF double-submit verification, Owner-managed IP allowlist, and RBAC (`owner`, `editor`, `viewer`).
+  - Zero-trust upload sanitization: Magic-byte inspection + Sharp image re-encoding (EXIF strip -> WebP/AVIF/mobile portrait) + FFmpeg video transcode (`-map_metadata -1` + WebP poster frame) stored in private storage served via short-lived HMAC-signed URLs.
+  - **AES-256-GCM field-level encryption** for customer phone/email leads with masked UI (`+91 ******1234`), audited Owner-only reveal, Cloudflare Turnstile + honeypot + min-submit-time + IP/phone rate limits, and **DPDP Act (2023)** consent, auto-purge retention, and data deletion requests (`/privacy`).
+- **Demo Assets Ready Out of the Box:** 6 showcase store/product WebP photos (desktop + mobile portrait) and a desktop MP4 walkthrough video in `public/assets/demo/`, ready to be replaced directly through the client CMS.
+- **SEO / AEO / GEO Layer:** Dynamic `/sitemap.xml`, `/robots.txt`, `/llms.txt`, generated Open Graph PNGs, `ComputerStore`/`LocalBusiness`, `Person` (`Amit Gadgil`), `FAQPage`, `HowTo`, `BreadcrumbList`, and `SpeakableSpecification` JSON-LD.
 
 ---
 
-## Documentation Index
+## Quick Start (Local Development)
 
-- [PROJECT_PLAN.md](./PROJECT_PLAN.md) — Requirements analysis, assumptions & roadmap
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — System architecture & module design
-- [DATABASE_SCHEMA.md](./DATABASE_SCHEMA.md) — Static data model & N/A runtime DB rationale
-- [API_DOCUMENTATION.md](./API_DOCUMENTATION.md) — Protocol intents, maps & optional Web3Forms contract
-- [SECURITY.md](./SECURITY.md) — CSP headers, OWASP Top 10 mapping & threat controls
-- [TESTING.md](./TESTING.md) — Automated test pyramid & execution instructions
-- [DEPLOYMENT.md](./DEPLOYMENT.md) — GitHub Pages, Netlify, Vercel, DNS, CI/CD & rollback
-- [PRODUCTION_AUDIT_REPORT.md](./PRODUCTION_AUDIT_REPORT.md) — Final 50-point audit, test evidence & performance metrics
+```bash
+npm ci
+cp .env.example .env.local
+npm run dev
+```
 
-#
+- **Public Website:** `http://localhost:3000`
+- **Secret Admin CMS:** `http://localhost:3000/se-manage-9x4k` (configurable via `ADMIN_ROUTE_PATH`; `/admin` returns `404`)
+- **Initial Owner Seed (change immediately):** `shreeenterprise1010@gmail.com` / `Shree@Kolhapur2026!` (Mandatory 2FA TOTP enrollment triggers automatically on first login)
+
+---
+
+## Required Environment Variables (`.env.example`)
+
+| Variable | Purpose |
+| :--- | :--- |
+| `NEXT_PUBLIC_SITE_URL` | Canonical production origin (`https://www.shreeenterpriseskop.com`) |
+| `ADMIN_ROUTE_PATH` | Non-public CMS URL prefix (e.g., `/se-manage-9x4k`) |
+| `ADMIN_SESSION_SECRET` | 64-char hex key for session cookies & CSRF |
+| `LEAD_ENCRYPTION_KEY` | 64-char hex 256-bit key for AES-256-GCM lead PII encryption |
+| `MEDIA_SIGNING_SECRET` | 32+ char secret for private media HMAC signed URLs |
+| `ADMIN_SEED_EMAIL` / `ADMIN_SEED_PASSWORD` | Initial owner credentials (Argon2id hashed on first seed) |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` / `TURNSTILE_SECRET_KEY` | Cloudflare Turnstile bot protection on lead forms |
+| `DATABASE_URL` | Production PostgreSQL / Supabase connection string |
+| `STORAGE_PROVIDER` | `local` (`private_uploads/`) or `supabase` private storage bucket |
+| `NEXT_PUBLIC_GA4_ID`, `NEXT_PUBLIC_GTM_ID`, `NEXT_PUBLIC_GSC_VERIFICATION` | Analytics & Search Console verification |
+
+---
+
+## Verification & Documentation
+- `npm run typecheck` — TypeScript check
+- `npm run lint` — ESLint check
+- `npm run build` — Production build
+- `npm audit --audit-level=high` — Vulnerability check
+- `npm run test:e2e` — Playwright security, UI, responsiveness & `axe-core` WCAG 2.2 AA suite
+- See [docs/SECURITY_CONFIGURATION.md](docs/SECURITY_CONFIGURATION.md), [docs/CLIENT_CONTENT_CHECKLIST.md](docs/CLIENT_CONTENT_CHECKLIST.md), and [docs/LIGHTHOUSE_AND_GSC_CHECKLIST.md](docs/LIGHTHOUSE_AND_GSC_CHECKLIST.md).

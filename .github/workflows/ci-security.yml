@@ -1,0 +1,80 @@
+name: Security, SAST & Build CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  schedule:
+    - cron: "0 4 * * 1"
+
+permissions:
+  contents: read
+  security-events: write
+
+jobs:
+  secret-scan:
+    name: Secrets Scan (Gitleaks)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: gitleaks/gitleaks-action@v2
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  codeql-sast:
+    name: SAST Scan (CodeQL)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: github/codeql-action/init@v3
+        with:
+          languages: javascript-typescript
+      - uses: github/codeql-action/analyze@v3
+
+  audit-build-test:
+    name: Dependency Audit, Typecheck, Lint, Build & E2E
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Install Exact Pinned Dependencies
+        run: npm ci
+
+      - name: High/Critical Vulnerability Gate
+        run: npm audit --audit-level=high
+
+      - name: TypeScript Verification
+        run: npm run typecheck
+
+      - name: ESLint Verification
+        run: npm run lint
+
+      - name: Next.js Production Build
+        run: npm run build
+        env:
+          NEXT_PUBLIC_SITE_URL: https://www.shreeenterpriseskop.com
+          ADMIN_SESSION_SECRET: ci-ephemeral-session-secret-minimum-64-chars-hex-0123456789abcdef
+          LEAD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          MEDIA_SIGNING_SECRET: ci-ephemeral-media-signing-secret-minimum-32-chars
+
+      - name: Install Playwright Chromium
+        run: npx playwright install chromium
+
+      - name: Run End-to-End Security, UI & Accessibility Suite
+        run: npm run test:e2e
+        env:
+          NEXT_PUBLIC_SITE_URL: https://www.shreeenterpriseskop.com
+          ADMIN_ROUTE_PATH: /se-manage-9x4k
+          ADMIN_SESSION_SECRET: ci-ephemeral-session-secret-minimum-64-chars-hex-0123456789abcdef
+          LEAD_ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
+          MEDIA_SIGNING_SECRET: ci-ephemeral-media-signing-secret-minimum-32-chars
+          ADMIN_SEED_EMAIL: shreeenterprise1010@gmail.com
+          ADMIN_SEED_PASSWORD: Shree@Kolhapur2026!
+
