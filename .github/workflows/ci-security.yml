@@ -18,7 +18,7 @@ jobs:
     name: Secrets Scan (Gitleaks)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - uses: gitleaks/gitleaks-action@v2
@@ -33,7 +33,7 @@ jobs:
   #   name: SAST Scan (CodeQL)
   #   runs-on: ubuntu-latest
   #   steps:
-  #     - uses: actions/checkout@v4
+  #     - uses: actions/checkout@v7
   #     - uses: github/codeql-action/init@v4
   #       with:
   #         languages: javascript-typescript
@@ -43,7 +43,7 @@ jobs:
     name: Dependency Audit, Typecheck, Lint, Build & E2E
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
