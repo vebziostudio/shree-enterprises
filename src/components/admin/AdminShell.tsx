@@ -208,6 +208,7 @@ export function AdminShell({
               <Link
                 key={href}
                 href={href}
+                prefetch={true}
                 onClick={() => setMobileOpen(false)}
                 className={`flex min-h-[44px] items-center gap-3 rounded-xl px-3 text-sm font-semibold transition-colors ${
                   active

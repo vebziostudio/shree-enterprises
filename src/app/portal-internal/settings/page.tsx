@@ -4,6 +4,7 @@ import { readCmsState } from "@/lib/db";
 import { getServerNowMs } from "@/lib/media-scheduler";
 import { requirePortalSession } from "@/lib/portal-guard";
 import { normalizeUserRole } from "@/lib/rbac";
+import { listAllRecycledItems } from "@/lib/product-dedupe";
 
 export const dynamic = "force-dynamic";
 
@@ -63,6 +64,7 @@ export default async function PortalSettingsPage() {
       initialAuditLogs={state.auditLogs.slice(0, DEFAULT_PAGE_SIZE)}
       initialAuditTotal={state.auditLogs.length}
       initialUsers={safeUsers}
+      initialRecycledItems={listAllRecycledItems(state, now)}
       integrationStatus={integrationStatus}
     />
   );

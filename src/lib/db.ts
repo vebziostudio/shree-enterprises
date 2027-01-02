@@ -15,6 +15,10 @@ const LOCAL_DB_PATH = path.join(process.cwd(), "data", "cms-store.json");
 
 let writeQueue: Promise<void> = Promise.resolve();
 let pgPool: Pool | null = null;
+let cachedState: CmsDatabaseState | null = null;
+let cachedLocalMtimeMs = 0;
+let cachedPgAtMs = 0;
+const PG_CACHE_TTL_MS = 3000;
 
 function getPgPool(): Pool | null {
   const dbUrl = process.env.DATABASE_URL?.trim();
@@ -50,12 +54,22 @@ function normalizeLoadedState(parsed: CmsDatabaseState): CmsDatabaseState {
 
 async function ensureLocalFileDb(): Promise<CmsDatabaseState> {
   try {
+    const stat = await fs.stat(LOCAL_DB_PATH);
+    if (cachedState && stat.mtimeMs === cachedLocalMtimeMs) {
+      return cachedState;
+    }
     const raw = await fs.readFile(LOCAL_DB_PATH, "utf8");
-    return normalizeLoadedState(JSON.parse(raw) as CmsDatabaseState);
+    const parsed = normalizeLoadedState(JSON.parse(raw) as CmsDatabaseState);
+    cachedState = parsed;
+    cachedLocalMtimeMs = stat.mtimeMs;
+    return parsed;
   } catch {
     const initial = normalizeLoadedState(await createInitialSeedState());
     await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
     await fs.writeFile(LOCAL_DB_PATH, JSON.stringify(initial, null, 2), "utf8");
+    const stat = await fs.stat(LOCAL_DB_PATH);
+    cachedState = initial;
+    cachedLocalMtimeMs = stat.mtimeMs;
     return initial;
   }
 }
@@ -63,6 +77,10 @@ async function ensureLocalFileDb(): Promise<CmsDatabaseState> {
 async function ensurePgState(): Promise<CmsDatabaseState> {
   const pool = getPgPool();
   if (!pool) return ensureLocalFileDb();
+
+  if (cachedState && Date.now() - cachedPgAtMs < PG_CACHE_TTL_MS) {
+    return cachedState;
+  }
 
   const db = drizzle(pool, { schema });
   const rows = await db
@@ -72,7 +90,10 @@ async function ensurePgState(): Promise<CmsDatabaseState> {
     .limit(1);
 
   if (rows.length > 0 && rows[0].payload) {
-    return normalizeLoadedState(rows[0].payload as CmsDatabaseState);
+    const parsed = normalizeLoadedState(rows[0].payload as CmsDatabaseState);
+    cachedState = parsed;
+    cachedPgAtMs = Date.now();
+    return parsed;
   }
 
   const initial = normalizeLoadedState(await createInitialSeedState());
@@ -80,6 +101,8 @@ async function ensurePgState(): Promise<CmsDatabaseState> {
     .insert(schema.cmsStateDocuments)
     .values({ key: "main", payload: initial, updatedAt: new Date() })
     .onConflictDoNothing();
+  cachedState = initial;
+  cachedPgAtMs = Date.now();
   return initial;
 }
 
@@ -143,11 +166,16 @@ export async function mutateCmsState<T>(
           target: schema.cmsStateDocuments.key,
           set: { payload: draft, updatedAt: new Date() },
         });
+      cachedState = draft;
+      cachedPgAtMs = Date.now();
     } else {
       await fs.mkdir(path.dirname(LOCAL_DB_PATH), { recursive: true });
       const tmpPath = `${LOCAL_DB_PATH}.${crypto.randomBytes(4).toString("hex")}.tmp`;
       await fs.writeFile(tmpPath, JSON.stringify(draft, null, 2), "utf8");
       await fs.rename(tmpPath, LOCAL_DB_PATH);
+      const stat = await fs.stat(LOCAL_DB_PATH);
+      cachedState = draft;
+      cachedLocalMtimeMs = stat.mtimeMs;
     }
   };
 

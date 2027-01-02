@@ -41,12 +41,15 @@ function createCspHeader(
 ): string {
   const cdnOrigin = (process.env.MEDIA_CDN_ORIGIN || "").trim();
   const extraMedia = cdnOrigin ? ` ${cdnOrigin}` : "";
+  const isDev = process.env.NODE_ENV !== "production";
+  const devEval = isDev ? " 'unsafe-eval'" : "";
+  const styleSrc = isDev ? "'self' 'unsafe-inline'" : `'self' 'nonce-${nonce}'`;
 
   if (isPrivateAdmin) {
     const adminDirectives = [
       "default-src 'self'",
-      `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
-      `style-src 'self' 'nonce-${nonce}'`,
+      `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${devEval}`,
+      `style-src ${styleSrc}`,
       "style-src-attr 'unsafe-inline'",
       `img-src 'self' data: blob: https://res.cloudinary.com https://*.supabase.co${extraMedia}`,
       `media-src 'self' blob: https://res.cloudinary.com https://*.supabase.co${extraMedia}`,
@@ -64,8 +67,8 @@ function createCspHeader(
 
   const directives = [
     "default-src 'self'",
-    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic' https://challenges.cloudflare.com https://js.hcaptcha.com https://www.googletagmanager.com`,
-    `style-src 'self' 'nonce-${nonce}'`,
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${devEval} https://challenges.cloudflare.com https://js.hcaptcha.com https://www.googletagmanager.com`,
+    `style-src ${styleSrc}`,
     "style-src-attr 'unsafe-inline'",
     `img-src 'self' data: blob: https://res.cloudinary.com https://*.supabase.co${extraMedia}`,
     `media-src 'self' blob: https://res.cloudinary.com https://*.supabase.co${extraMedia}`,
@@ -182,6 +185,10 @@ export async function proxy(req: NextRequest) {
     }
 
     requestHeaders.set("x-portal-route", "1");
+    requestHeaders.set(
+      "Content-Security-Policy",
+      createCspHeader(nonce, upgradeInsecure, true)
+    );
 
     if (isInternalPortal && hasValidPortalGate) {
       const res = NextResponse.next({ request: { headers: requestHeaders } });

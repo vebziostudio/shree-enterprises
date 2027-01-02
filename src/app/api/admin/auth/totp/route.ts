@@ -68,14 +68,20 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const secret = generateTotpSecret();
-    const encryptedPending = encryptField(secret);
-    await mutateCmsState((draft) => {
-      const target = draft.users.find((u) => u.id === session.userId);
-      if (target) {
-        target.pendingTotpSecretEncrypted = encryptedPending;
-      }
-    });
+    let secret: string;
+    if (user.pendingTotpSecretEncrypted) {
+      // Reuse existing pending secret so double-mounts or refreshes don't invalidate an already-scanned QR
+      secret = decryptStoredTotpSecret(user.pendingTotpSecretEncrypted);
+    } else {
+      secret = generateTotpSecret();
+      const encryptedPending = encryptField(secret);
+      await mutateCmsState((draft) => {
+        const target = draft.users.find((u) => u.id === session.userId);
+        if (target) {
+          target.pendingTotpSecretEncrypted = encryptedPending;
+        }
+      });
+    }
 
     const otpauthUri = buildTotpOtpAuthUri(session.email, secret);
     const qrSvg = await QRCode.toString(otpauthUri, { type: "svg", margin: 1, width: 180 });
@@ -93,7 +99,7 @@ export async function POST(req: NextRequest) {
     }
 
     const pendingSecret = decryptStoredTotpSecret(user.pendingTotpSecretEncrypted);
-    const verifyRes = verifyTotpWithStep(pendingSecret, body.code, user.lastTotpStep);
+    const verifyRes = verifyTotpWithStep(pendingSecret, body.code, null);
     if (!verifyRes.valid) {
       await mutateCmsState((draft) => {
         appendAuditLog(draft, {
@@ -108,7 +114,13 @@ export async function POST(req: NextRequest) {
           outcome: "failure",
         });
       });
-      return NextResponse.json({ error: "Invalid 6-digit verification code." }, { status: 400 });
+      return NextResponse.json(
+        {
+          error:
+            "Invalid 6-digit verification code. Make sure your phone and PC date/time are set to Automatic, then enter the newest code shown for this QR key.",
+        },
+        { status: 400 }
+      );
     }
 
     const { plainCodes, hashedCodes } = generateRecoveryCodes(8);

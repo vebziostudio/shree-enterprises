@@ -252,7 +252,13 @@ export const catalogPutSchema = z.discriminatedUnion("type", [
       data: z
         .object({
           ids: z.array(z.string().trim().min(1).max(80)).min(1).max(100),
-          action: z.enum(["change_category", "change_stock", "archive", "activate"]),
+          action: z.enum([
+            "change_category",
+            "change_stock",
+            "archive",
+            "activate",
+            "regenerate_seo",
+          ]),
           categoryId: categoryEnum.optional(),
           stockStatus: stockEnum.optional(),
         })
@@ -274,6 +280,11 @@ export const catalogPutSchema = z.discriminatedUnion("type", [
           isActive: z.boolean().optional(),
         })
         .strict(),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal("product_dedupe"),
     })
     .strict(),
   z

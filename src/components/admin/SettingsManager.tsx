@@ -19,12 +19,14 @@ import {
   Users,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { SettingsRecycleBin } from "@/components/admin/SettingsRecycleBin";
 import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
 import { PaginationBar } from "@/components/admin/ui/PaginationBar";
 import { adminFetch } from "@/lib/admin-fetch";
 import { ALL_PERMISSIONS } from "@/lib/rbac";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { suggestPageSeo } from "@/lib/product-seo";
+import type { RecycledItemSummary } from "@/lib/product-dedupe";
 import type {
   AnnouncementConfig,
   AuditLogEntry,
@@ -77,6 +79,7 @@ export function SettingsManager({
   initialAuditLogs,
   initialAuditTotal,
   initialUsers,
+  initialRecycledItems = [],
   integrationStatus,
 }: {
   basePath: string;
@@ -89,10 +92,11 @@ export function SettingsManager({
   initialAuditLogs: AuditLogEntry[];
   initialAuditTotal: number;
   initialUsers: SafeStaffUser[];
+  initialRecycledItems?: RecycledItemSummary[];
   integrationStatus: ServerIntegrationStatus;
 }) {
   const [activeTab, setActiveTab] = useState<
-    "general" | "seo" | "security" | "users" | "audit"
+    "general" | "seo" | "security" | "users" | "recycle" | "audit"
   >("general");
 
   const [settings, setSettings] = useState<SiteSettings>(initialSettings);
@@ -429,6 +433,7 @@ export function SettingsManager({
           { id: "seo", label: "Per-Page SEO" },
           { id: "security", label: "Security, Stats & DPDP" },
           { id: "users", label: `User Management (${users.length})` },
+          { id: "recycle", label: `Recycle Bin (${initialRecycledItems.length})` },
           { id: "audit", label: `Audit Logs (${auditTotal})` },
         ].map((t) => (
           <button
@@ -1438,6 +1443,15 @@ export function SettingsManager({
             />
           </div>
         </div>
+      )}
+
+      {/* TAB: UNIFIED 30-DAY RECYCLE BIN */}
+      {activeTab === "recycle" && (
+        <SettingsRecycleBin
+          initialItems={initialRecycledItems}
+          onMessage={(m) => setMsg(m)}
+          onError={(e) => setErr(e || null)}
+        />
       )}
 
       <ConfirmDialog

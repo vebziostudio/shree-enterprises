@@ -25,8 +25,66 @@ export interface ProcessedMediaUpload {
   };
   mimeType: string;
   fileSizeBytes: number;
+  originalSizeBytes?: number;
   width: number;
   height: number;
+}
+
+/**
+ * Adaptively compresses a raster image into a strict KB budget using Sharp (WebP/AVIF).
+ * Strips EXIF/GPS metadata automatically and steps down quality/width only as needed.
+ */
+async function compressImageToTargetKb(
+  source: Buffer,
+  options: {
+    format: "webp" | "avif";
+    maxWidth: number;
+    maxHeight?: number;
+    fit?: "inside" | "cover";
+    targetBytes: number;
+    qualities: number[];
+  }
+): Promise<{ data: Buffer; width: number; height: number }> {
+  const widths = [
+    options.maxWidth,
+    Math.round(options.maxWidth * 0.8),
+    Math.round(options.maxWidth * 0.65),
+  ];
+
+  let bestResult: { data: Buffer; width: number; height: number } | null = null;
+
+  for (let wIdx = 0; wIdx < widths.length; wIdx++) {
+    const w = Math.max(320, widths[wIdx]);
+    const h = options.maxHeight
+      ? Math.max(200, Math.round(options.maxHeight * (w / options.maxWidth)))
+      : undefined;
+
+    for (const quality of options.qualities) {
+      let pipeline = sharp(source).rotate();
+      pipeline =
+        options.fit === "cover" && h
+          ? pipeline.resize({ width: w, height: h, fit: "cover", position: "center" })
+          : pipeline.resize({ width: w, height: h, withoutEnlargement: true });
+
+      const encoded =
+        options.format === "avif"
+          ? await pipeline.avif({ quality, effort: 4 }).toBuffer({ resolveWithObject: true })
+          : await pipeline.webp({ quality, effort: 5 }).toBuffer({ resolveWithObject: true });
+
+      const candidate = {
+        data: encoded.data,
+        width: encoded.info.width || w,
+        height: encoded.info.height || h || 800,
+      };
+      bestResult = candidate;
+
+      if (candidate.data.length <= options.targetBytes) {
+        return candidate;
+      }
+    }
+  }
+
+  return bestResult!;
 }
 
 function sanitizeBaseName(filename: string): string {
@@ -236,36 +294,48 @@ export async function processAndStorePrivateMedia(params: {
   }
 
   if (params.kind === "image") {
-    const webpResult = await sharp(params.buffer)
-      .rotate()
-      .resize({ width: 1920, withoutEnlargement: true })
-      .webp({ quality: 82 })
-      .toBuffer({ resolveWithObject: true });
+    const originalSizeBytes = params.buffer.length;
 
-    const avifBuf = await sharp(params.buffer)
-      .rotate()
-      .resize({ width: 1920, withoutEnlargement: true })
-      .avif({ quality: 65 })
-      .toBuffer();
+    const webpResult = await compressImageToTargetKb(params.buffer, {
+      format: "webp",
+      maxWidth: 1600,
+      fit: "inside",
+      targetBytes: 180 * 1024, // <= 180 KB desktop WebP
+      qualities: [78, 68, 58, 48, 40],
+    });
+
+    const avifResult = await compressImageToTargetKb(params.buffer, {
+      format: "avif",
+      maxWidth: 1600,
+      fit: "inside",
+      targetBytes: 140 * 1024, // <= 140 KB desktop AVIF
+      qualities: [55, 45, 38],
+    });
 
     const mobileSource = params.mobileCropFileBuffer || params.buffer;
-    const mobileWebpBuf = await sharp(mobileSource)
-      .rotate()
-      .resize({ width: 900, height: 1100, fit: "cover", position: "center" })
-      .webp({ quality: 80 })
-      .toBuffer();
+    const mobileResult = await compressImageToTargetKb(mobileSource, {
+      format: "webp",
+      maxWidth: 900,
+      maxHeight: 1100,
+      fit: "cover",
+      targetBytes: 90 * 1024, // <= 90 KB mobile WebP
+      qualities: [72, 60, 50, 40],
+    });
 
-    const thumbWebpBuf = await sharp(params.buffer)
-      .rotate()
-      .resize({ width: 400, height: 260, fit: "cover", position: "center" })
-      .webp({ quality: 75 })
-      .toBuffer();
+    const thumbResult = await compressImageToTargetKb(params.buffer, {
+      format: "webp",
+      maxWidth: 400,
+      maxHeight: 260,
+      fit: "cover",
+      targetBytes: 35 * 1024, // <= 35 KB thumbnail WebP
+      qualities: [68, 55, 42],
+    });
 
     const [desktopUrl, avifUrl, mobileUrl, thumbnailUrl] = await Promise.all([
       storePrivateObject(`${slug}-${stamp}.webp`, webpResult.data, "image/webp"),
-      storePrivateObject(`${slug}-${stamp}.avif`, avifBuf, "image/avif"),
-      storePrivateObject(`${slug}-${stamp}-mobile.webp`, mobileWebpBuf, "image/webp"),
-      storePrivateObject(`${slug}-${stamp}-thumb.webp`, thumbWebpBuf, "image/webp"),
+      storePrivateObject(`${slug}-${stamp}.avif`, avifResult.data, "image/avif"),
+      storePrivateObject(`${slug}-${stamp}-mobile.webp`, mobileResult.data, "image/webp"),
+      storePrivateObject(`${slug}-${stamp}-thumb.webp`, thumbResult.data, "image/webp"),
     ]);
 
     return {
@@ -281,8 +351,9 @@ export async function processAndStorePrivateMedia(params: {
       },
       mimeType: "image/webp",
       fileSizeBytes: webpResult.data.length,
-      width: webpResult.info.width || 1200,
-      height: webpResult.info.height || 800,
+      originalSizeBytes,
+      width: webpResult.width || 1200,
+      height: webpResult.height || 800,
     };
   }
 

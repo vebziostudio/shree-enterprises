@@ -4,10 +4,14 @@ import React, { useMemo, useState } from "react";
 import {
   AlertTriangle,
   CheckCircle2,
+  ClipboardPaste,
   Copy,
+  Download,
   Edit3,
   Eye,
+  FileSpreadsheet,
   FileText,
+  Globe,
   Package,
   Plus,
   RotateCcw,
@@ -18,12 +22,18 @@ import {
   X,
 } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
+import {
+  CatalogImportPanel,
+  type ExtractedDraftPayload,
+} from "@/components/admin/CatalogImportPanel";
+import { ProductImagePicker } from "@/components/admin/ProductImagePicker";
 import { ConfirmDialog } from "@/components/admin/ui/ConfirmDialog";
 import { PaginationBar } from "@/components/admin/ui/PaginationBar";
 import { useUnsavedAutosave } from "@/components/admin/ui/useUnsavedAutosave";
 import { adminFetch } from "@/lib/admin-fetch";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { generateProductSeo } from "@/lib/product-seo";
+import { daysLeftInRecycleBin } from "@/lib/product-dedupe";
 import type {
   BrandRecord,
   CategoryRecord,
@@ -82,7 +92,7 @@ export function CatalogManager({
   const [pricingMode, setPricingMode] = useState<PricingMode>("call_for_price");
   const [priceInr, setPriceInr] = useState<string>("");
   const [stockStatus, setStockStatus] = useState<StockStatus>("in_stock");
-  const [imageUrl, setImageUrl] = useState("/assets/media/desktop-computers.webp");
+  const [imageUrl, setImageUrl] = useState("");
   const [altText, setAltText] = useState("");
   const [seoTitle, setSeoTitle] = useState("");
   const [seoDescription, setSeoDescription] = useState("");
@@ -93,9 +103,12 @@ export function CatalogManager({
   const [isFeatured, setIsFeatured] = useState(true);
   const [specRows, setSpecRows] = useState<SpecRow[]>([{ key: "Processor", value: "" }]);
   const [uploadingImg, setUploadingImg] = useState(false);
+  const [entryMode, setEntryMode] = useState<"manual" | "url" | "excel" | "paste">("manual");
+  const [urlImageCandidates, setUrlImageCandidates] = useState<string[]>([]);
 
   const [previewProduct, setPreviewProduct] = useState<ProductRecord | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<ProductRecord | null>(null);
+  const [permanentDeleteTarget, setPermanentDeleteTarget] = useState<ProductRecord | null>(null);
   const [msg, setMsg] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
@@ -191,7 +204,7 @@ export function CatalogManager({
     setPricingMode("call_for_price");
     setPriceInr("");
     setStockStatus("in_stock");
-    setImageUrl("/assets/media/desktop-computers.webp");
+    setImageUrl("");
     setAltText("");
     setSeoTitle("");
     setSeoDescription("");
@@ -201,7 +214,46 @@ export function CatalogManager({
     setLinkedPagesEdited(false);
     setIsFeatured(true);
     setSpecRows([{ key: "Processor", value: "" }]);
+    setUrlImageCandidates([]);
     clearDraft();
+  };
+
+  const applyExtractedDraft = (
+    draft: ExtractedDraftPayload,
+    seo?: { seoTitle?: string; seoDescription?: string }
+  ) => {
+    setEditingId(null);
+    setName(draft.name || "");
+    setBrandSlug(draft.brandSlug || brands[0]?.slug || "dell");
+    setCategoryId(draft.categoryId || "computers");
+    setShortDescription(draft.shortDescription || "");
+    setFullDescription(draft.fullDescription || draft.shortDescription || "");
+    setPricingMode(draft.pricingMode || "call_for_price");
+    setPriceInr(draft.priceInr !== null && draft.priceInr !== undefined ? String(draft.priceInr) : "");
+    setStockStatus(draft.stockStatus || "in_stock");
+    if (draft.imageUrl) setImageUrl(draft.imageUrl);
+    setUrlImageCandidates(draft.imageCandidates || []);
+    setAltText(draft.altText || draft.name || "");
+    const entries = Object.entries(draft.specs || {});
+    setSpecRows(
+      entries.length > 0
+        ? entries.map(([key, value]) => ({ key, value }))
+        : [{ key: "Processor", value: "" }]
+    );
+    if (seo?.seoTitle) {
+      setSeoTitle(seo.seoTitle);
+      setSeoTitleEdited(true);
+    } else {
+      setSeoTitleEdited(false);
+    }
+    if (seo?.seoDescription) {
+      setSeoDescription(seo.seoDescription);
+      setSeoDescEdited(true);
+    } else {
+      setSeoDescEdited(false);
+    }
+    setLinkedPagesEdited(false);
+    setEntryMode("manual");
   };
 
   const loadIntoEditor = (p: ProductRecord) => {
@@ -280,7 +332,15 @@ export function CatalogManager({
         setErr(data.error || "Image upload failed.");
       } else {
         setImageUrl(data.desktopUrl);
-        setMsg("Product image sanitized & uploaded.");
+        const savedKb = Math.max(1, Math.round((data.fileSizeBytes || 0) / 1024));
+        const origKb = data.originalSizeBytes
+          ? Math.max(1, Math.round(data.originalSizeBytes / 1024))
+          : 0;
+        setMsg(
+          origKb
+            ? `Image auto-compressed (${origKb} KB → ${savedKb} KB WebP) & saved.`
+            : `Image compressed to ${savedKb} KB WebP & saved.`
+        );
       }
     } finally {
       setUploadingImg(false);
@@ -291,6 +351,11 @@ export function CatalogManager({
     e.preventDefault();
     if (!canEdit) return;
     setErr(null);
+
+    if (!imageUrl.trim()) {
+      setErr("Product Image is required. Please upload an image, search HD image, or paste an image URL.");
+      return;
+    }
 
     const specs: Record<string, string> = {};
     for (const row of specRows) {
@@ -346,8 +411,15 @@ export function CatalogManager({
     });
     const data = await res.json();
     if (res.ok && data.product) {
-      setProducts((prev) => [...prev, data.product]);
-      setMsg(`Added product "${data.product.name}".`);
+      if (data.movedToRecycleBin) {
+        setArchivedProducts((prev) => [data.product, ...prev]);
+        setMsg(
+          `Duplicate detected! "${data.product.name}" was automatically moved to the Recycle Bin (auto-deletes after 30 days).`
+        );
+      } else {
+        setProducts((prev) => [...prev, data.product]);
+        setMsg(`Added product "${data.product.name}".`);
+      }
       resetForm();
     } else {
       setErr(data.error || "Could not create product.");
@@ -371,7 +443,12 @@ export function CatalogManager({
   };
 
   const handleBulkAction = async (
-    action: "change_category" | "change_stock" | "archive" | "activate"
+    action:
+      | "change_category"
+      | "change_stock"
+      | "archive"
+      | "activate"
+      | "regenerate_seo"
   ) => {
     if (!canEdit || selectedIds.length === 0) return;
     const res = await adminFetch("/api/admin/catalog", {
@@ -420,6 +497,47 @@ export function CatalogManager({
     }
   };
 
+  const handleDedupeToRecycleBin = async () => {
+    if (!canEdit) return;
+    setErr(null);
+    const res = await adminFetch("/api/admin/catalog", {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ type: "product_dedupe" }),
+    });
+    const data = await res.json();
+    if (res.ok && data.products) {
+      const movedCount = products.length - data.products.length;
+      setProducts(data.products);
+      if (Array.isArray(data.archivedProducts)) {
+        setArchivedProducts(data.archivedProducts);
+      }
+      setMsg(
+        movedCount > 0
+          ? `Moved ${movedCount} exact duplicate product(s) to the Recycle Bin (auto-deletes after 30 days).`
+          : "No exact complete-information duplicates found."
+      );
+    } else {
+      setErr(data.error || "Duplicate cleanup failed.");
+    }
+  };
+
+  const confirmPermanentDeleteProduct = async () => {
+    if (!permanentDeleteTarget || !canEdit) return;
+    const target = permanentDeleteTarget;
+    setPermanentDeleteTarget(null);
+    const res = await adminFetch(
+      `/api/admin/catalog?id=${encodeURIComponent(target.id)}&permanent=true`,
+      { method: "DELETE" }
+    );
+    if (res.ok) {
+      setArchivedProducts((prev) => prev.filter((p) => p.id !== target.id));
+      setMsg(`Permanently deleted "${target.name}" from Recycle Bin.`);
+    } else {
+      setErr("Could not permanently delete product.");
+    }
+  };
+
   const handleRestoreProduct = async (id: string) => {
     if (!canEdit) return;
     const res = await adminFetch("/api/admin/catalog", {
@@ -430,8 +548,12 @@ export function CatalogManager({
     const data = await res.json();
     if (res.ok && data.products) {
       setProducts(data.products);
-      setArchivedProducts((prev) => prev.filter((p) => p.id !== id));
-      setMsg("Restored product.");
+      setArchivedProducts(
+        Array.isArray(data.archivedProducts)
+          ? data.archivedProducts
+          : (prev) => prev.filter((p) => p.id !== id)
+      );
+      setMsg("Restored product from Recycle Bin.");
     }
   };
 
@@ -481,24 +603,36 @@ export function CatalogManager({
       subtitle="Create, duplicate, bulk-update, and archive products with specs and SEO metadata. Verify partner brand authorizations."
     >
       {(duplicateNames.length > 0 || missingAltProducts.length > 0) && (
-        <div className="mb-4 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
-          <p className="flex items-center gap-1.5 font-bold">
-            <AlertTriangle className="h-4 w-4 text-amber-700" aria-hidden="true" />
-            <span>Catalog Quality Warnings</span>
-          </p>
-          <ul className="mt-1 list-disc pl-5">
-            {duplicateNames.length > 0 && (
-              <li>
-                Duplicate product names detected:{" "}
-                {duplicateNames.map((p) => p.name).join(", ")}
-              </li>
-            )}
-            {missingAltProducts.length > 0 && (
-              <li>
-                {missingAltProducts.length} product(s) are missing image alt text.
-              </li>
-            )}
-          </ul>
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900">
+          <div>
+            <p className="flex items-center gap-1.5 font-bold">
+              <AlertTriangle className="h-4 w-4 text-amber-700" aria-hidden="true" />
+              <span>Catalog Quality Warnings</span>
+            </p>
+            <ul className="mt-1 list-disc pl-5">
+              {duplicateNames.length > 0 && (
+                <li>
+                  Duplicate product names detected:{" "}
+                  {duplicateNames.map((p) => p.name).join(", ")}
+                </li>
+              )}
+              {missingAltProducts.length > 0 && (
+                <li>
+                  {missingAltProducts.length} product(s) are missing image alt text.
+                </li>
+              )}
+            </ul>
+          </div>
+          {canEdit && duplicateNames.length > 0 && (
+            <button
+              type="button"
+              onClick={handleDedupeToRecycleBin}
+              className="inline-flex min-h-[36px] shrink-0 items-center gap-1.5 rounded-xl bg-amber-800 px-3 font-bold text-white hover:bg-amber-900"
+            >
+              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Move Duplicates to Recycle Bin</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -519,38 +653,46 @@ export function CatalogManager({
           <button
             type="button"
             onClick={() => setTab("products")}
-            className={`min-h-[42px] rounded-xl px-4 text-xs font-bold ${
-              tab === "products"
-                ? "bg-[#0f172a] text-white"
-                : "border border-slate-300 bg-white text-slate-700"
-            }`}
+            className={`min-h-[42px] rounded-xl px-4 text-xs font-bold ${tab === "products"
+              ? "bg-[#0f172a] text-white"
+              : "border border-slate-300 bg-white text-slate-700"
+              }`}
           >
             Products ({products.length})
           </button>
           <button
             type="button"
             onClick={() => setTab("brands")}
-            className={`min-h-[42px] rounded-xl px-4 text-xs font-bold ${
-              tab === "brands"
-                ? "bg-[#0f172a] text-white"
-                : "border border-slate-300 bg-white text-slate-700"
-            }`}
+            className={`min-h-[42px] rounded-xl px-4 text-xs font-bold ${tab === "brands"
+              ? "bg-[#0f172a] text-white"
+              : "border border-slate-300 bg-white text-slate-700"
+              }`}
           >
             Brand Partners ({brands.length})
           </button>
         </div>
 
         {tab === "products" && (
-          <input
-            type="search"
-            aria-label="Filter products"
-            value={searchTerm}
-            onChange={(e) => {
-              setSearchTerm(e.target.value);
-              setPage(1);
-            }}
-            className="min-h-[40px] w-full max-w-xs rounded-xl border border-slate-300 bg-white px-3 text-xs"
-          />
+          <div className="flex w-full max-w-md flex-wrap items-center gap-2 sm:flex-nowrap">
+            <input
+              type="search"
+              aria-label="Filter products"
+              value={searchTerm}
+              onChange={(e) => {
+                setSearchTerm(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Search products..."
+              className="min-h-[40px] flex-1 rounded-xl border border-slate-300 bg-white px-3 text-xs"
+            />
+            <a
+              href="/api/admin/catalog/import?export=true&format=csv"
+              className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 text-xs font-bold text-slate-700 hover:bg-slate-50"
+            >
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Export CSV</span>
+            </a>
+          </div>
         )}
       </div>
 
@@ -561,12 +703,12 @@ export function CatalogManager({
               onSubmit={handleSubmitProduct}
               className="rounded-2xl border border-slate-200 bg-white p-6 text-xs shadow-sm"
             >
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3">
                 <h2 className="flex items-center gap-2 font-display text-base font-bold text-slate-900">
                   <Plus className="h-4 w-4 text-[#c62828]" aria-hidden="true" />
                   <span>{editingId ? "Edit Product Configuration" : "Add Catalog Configuration"}</span>
                 </h2>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   {savedLabel && <span className="font-semibold text-emerald-700">{savedLabel}</span>}
                   {editingId && (
                     <button
@@ -579,6 +721,75 @@ export function CatalogManager({
                   )}
                 </div>
               </div>
+
+              {!editingId && (
+                <div className="mt-4 flex flex-wrap gap-2 border-b border-slate-200 pb-4">
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode("manual")}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${entryMode === "manual"
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Manual Form</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode("url")}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${entryMode === "url"
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                  >
+                    <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Import from URL</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode("excel")}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${entryMode === "excel"
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                  >
+                    <FileSpreadsheet className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Excel / CSV Upload</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setEntryMode("paste")}
+                    className={`inline-flex min-h-[36px] items-center gap-1.5 rounded-xl px-3 text-xs font-bold ${entryMode === "paste"
+                      ? "bg-slate-900 text-white"
+                      : "border border-slate-300 bg-white text-slate-700 hover:bg-slate-50"
+                      }`}
+                  >
+                    <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Paste Description</span>
+                  </button>
+                </div>
+              )}
+
+              {!editingId && entryMode !== "manual" && (
+                <div className="mt-4">
+                  <CatalogImportPanel
+                    mode={entryMode}
+                    brands={brands}
+                    categories={initialCategories}
+                    onApplyDraft={applyExtractedDraft}
+                    onBulkImported={(nextProducts, summaryText, nextArchived) => {
+                      setProducts(nextProducts);
+                      if (Array.isArray(nextArchived)) {
+                        setArchivedProducts(nextArchived);
+                      }
+                      setMsg(summaryText);
+                    }}
+                    onMessage={(m) => setMsg(m)}
+                    onError={(e) => setErr(e || null)}
+                  />
+                </div>
+              )}
 
               <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
                 <div>
@@ -702,32 +913,19 @@ export function CatalogManager({
                     />
                   </div>
                 )}
-                <div>
-                  <label className="block font-bold text-slate-700" htmlFor="pr-img">
-                    Product Image (Recommended 1200x800px, max 5 MB)
-                  </label>
-                  <div className="mt-1 flex items-center gap-3">
-                    {imageUrl && (
-                      <img
-                        src={imageUrl}
-                        alt={altText || name || "Product preview"}
-                        width={48}
-                        height={36}
-                        className="h-10 w-14 shrink-0 rounded-lg border border-slate-200 object-cover"
-                      />
-                    )}
-                    <input
-                      id="pr-img"
-                      type="file"
-                      accept="image/jpeg,image/png,image/webp,image/avif"
-                      onChange={(e) => {
-                        const f = e.target.files?.[0];
-                        if (f) handleProductImgUpload(f);
-                      }}
-                      className="block w-full rounded-xl border border-slate-300 p-1.5 text-xs"
-                    />
-                    {uploadingImg && <span className="text-slate-500">Uploading...</span>}
-                  </div>
+                <div className="sm:col-span-2">
+                  <ProductImagePicker
+                    imageUrl={imageUrl}
+                    altText={altText}
+                    productName={name}
+                    brandName={brands.find((b) => b.slug === brandSlug)?.name || brandSlug}
+                    urlCandidates={urlImageCandidates}
+                    uploading={uploadingImg}
+                    onUploadFile={handleProductImgUpload}
+                    onImageSaved={(url) => setImageUrl(url)}
+                    onError={(e) => setErr(e || null)}
+                    onMessage={(m) => setMsg(m)}
+                  />
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700" htmlFor="pr-alt">
@@ -866,11 +1064,10 @@ export function CatalogManager({
                   </span>
                   <div className="flex flex-wrap gap-2 text-[11px] font-semibold">
                     <span
-                      className={`rounded-full px-2 py-0.5 ${
-                        effectiveSeoTitle.length >= 30 && effectiveSeoTitle.length <= 60
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
+                      className={`rounded-full px-2 py-0.5 ${effectiveSeoTitle.length >= 30 && effectiveSeoTitle.length <= 60
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-amber-100 text-amber-800"
+                        }`}
                     >
                       Title: {effectiveSeoTitle.length}/60 chars{" "}
                       {effectiveSeoTitle.length >= 30 && effectiveSeoTitle.length <= 60
@@ -880,16 +1077,15 @@ export function CatalogManager({
                           : "(Too long)"}
                     </span>
                     <span
-                      className={`rounded-full px-2 py-0.5 ${
-                        effectiveSeoDescription.length >= 120 &&
+                      className={`rounded-full px-2 py-0.5 ${effectiveSeoDescription.length >= 120 &&
                         effectiveSeoDescription.length <= 155
-                          ? "bg-emerald-100 text-emerald-800"
-                          : "bg-amber-100 text-amber-800"
-                      }`}
+                        ? "bg-emerald-100 text-emerald-800"
+                        : "bg-amber-100 text-amber-800"
+                        }`}
                     >
                       Desc: {effectiveSeoDescription.length}/155 chars{" "}
                       {effectiveSeoDescription.length >= 120 &&
-                      effectiveSeoDescription.length <= 155
+                        effectiveSeoDescription.length <= 155
                         ? "(Optimal)"
                         : effectiveSeoDescription.length < 120
                           ? "(Short)"
@@ -975,6 +1171,21 @@ export function CatalogManager({
                 className="min-h-[36px] rounded-lg bg-white px-3 font-bold text-slate-900"
               >
                 Apply Stock
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkAction("regenerate_seo")}
+                className="inline-flex min-h-[36px] items-center gap-1 rounded-lg bg-amber-400 px-3 font-bold text-slate-950"
+              >
+                <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Regenerate SEO</span>
+              </button>
+              <button
+                type="button"
+                onClick={() => handleBulkAction("activate")}
+                className="min-h-[36px] rounded-lg bg-emerald-600 px-3 font-bold text-white"
+              >
+                Set Active
               </button>
               <button
                 type="button"
@@ -1075,9 +1286,8 @@ export function CatalogManager({
                       <button
                         type="button"
                         onClick={() => handleUpdateProduct(p, { isActive: !p.isActive })}
-                        className={`min-h-[38px] rounded-lg px-3 font-bold ${
-                          p.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
-                        }`}
+                        className={`min-h-[38px] rounded-lg px-3 font-bold ${p.isActive ? "bg-emerald-100 text-emerald-800" : "bg-slate-100 text-slate-600"
+                          }`}
                       >
                         {p.isActive ? "Active" : "Archived"}
                       </button>
@@ -1105,26 +1315,56 @@ export function CatalogManager({
 
           {canEdit && archivedProducts.length > 0 && (
             <section className="rounded-2xl border border-slate-200 bg-slate-50 p-5 text-xs">
-              <h2 className="font-display text-sm font-bold text-slate-800">
-                Recently Deleted Products (30-Day Undo)
-              </h2>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="font-display text-sm font-bold text-slate-800">
+                  Recycle Bin ({archivedProducts.length}) — Auto-deletes permanently after 30 days
+                </h2>
+                <span className="rounded-full bg-slate-200 px-2.5 py-0.5 text-[11px] font-semibold text-slate-700">
+                  30-day retention
+                </span>
+              </div>
               <div className="mt-3 space-y-2">
-                {archivedProducts.map((ap) => (
-                  <div
-                    key={ap.id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5"
-                  >
-                    <span>{ap.name}</span>
-                    <button
-                      type="button"
-                      onClick={() => handleRestoreProduct(ap.id)}
-                      className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white"
+                {archivedProducts.map((ap) => {
+                  const daysLeft = daysLeftInRecycleBin(ap.deletedAt);
+                  return (
+                    <div
+                      key={ap.id}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5"
                     >
-                      <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>Restore</span>
-                    </button>
-                  </div>
-                ))}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-slate-900">{ap.name}</span>
+                        <span
+                          className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${daysLeft <= 5
+                            ? "bg-red-100 text-red-700"
+                            : "bg-amber-100 text-amber-800"
+                            }`}
+                        >
+                          {daysLeft === 0
+                            ? "Expiring today"
+                            : `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`}
+                        </span>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => handleRestoreProduct(ap.id)}
+                          className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 font-bold text-white"
+                        >
+                          <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Restore</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setPermanentDeleteTarget(ap)}
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-200 px-3 py-1.5 font-bold text-red-700 hover:bg-red-50"
+                        >
+                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>Delete Forever</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             </section>
           )}
@@ -1140,11 +1380,10 @@ export function CatalogManager({
                 <div className="flex items-center justify-between gap-2">
                   <p className="font-display text-base font-bold text-slate-900">{b.name}</p>
                   <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${
-                      b.isAuthorizationVerified
-                        ? "bg-emerald-100 text-emerald-800"
-                        : "bg-slate-100 text-slate-600"
-                    }`}
+                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold ${b.isAuthorizationVerified
+                      ? "bg-emerald-100 text-emerald-800"
+                      : "bg-slate-100 text-slate-600"
+                      }`}
                   >
                     {b.isAuthorizationVerified ? "Verified Partner" : "Unverified Partner"}
                   </span>
@@ -1256,11 +1495,21 @@ export function CatalogManager({
       <ConfirmDialog
         open={Boolean(deleteTarget)}
         title="Delete or Archive Product?"
-        description="Products linked to public pages are archived safely instead of removed. Unlinked items move to the 30-day undo archive."
+        description="Products linked to public pages are archived safely instead of removed. Unlinked items move to the 30-day Recycle Bin."
         itemName={deleteTarget?.name}
         confirmLabel="Proceed"
         onConfirm={confirmDeleteProduct}
         onCancel={() => setDeleteTarget(null)}
+      />
+
+      <ConfirmDialog
+        open={Boolean(permanentDeleteTarget)}
+        title="Permanently Delete Product?"
+        description="This immediately removes the product from the database. This action cannot be undone."
+        itemName={permanentDeleteTarget?.name}
+        confirmLabel="Delete Forever"
+        onConfirm={confirmPermanentDeleteProduct}
+        onCancel={() => setPermanentDeleteTarget(null)}
       />
     </AdminShell>
   );

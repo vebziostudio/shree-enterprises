@@ -225,7 +225,10 @@ export async function getCurrentAdminSession(options?: {
     return null;
   }
 
-  if (options?.touchActivity !== false) {
+  if (
+    options?.touchActivity !== false &&
+    now - Date.parse(session.lastActivityAt) > 60_000
+  ) {
     await mutateCmsState((draft) => {
       const target = draft.sessions.find((s) => s.id === session.id);
       if (target) target.lastActivityAt = new Date().toISOString();
